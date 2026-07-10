@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/external-client";
 import { toast } from "sonner";
 import { useSession } from "@/hooks/useSession";
-import { sectorCopy } from "@/lib/sectors";
+import { sectorCopy, serviceTypesFor } from "@/lib/sectors";
 import { fillTemplate } from "@/lib/format";
 import { sendSmsViaEdge } from "@/lib/edge-functions";
 import { Plus, Search, LayoutDashboard, Clock } from "lucide-react";
@@ -13,6 +13,7 @@ interface Entry {
   position: number; status: "waiting" | "called" | "served" | "no_show";
   added_at: string; called_at: string | null; served_at: string | null;
   headsup_sent: boolean; added_by: string | null; is_urgent: boolean;
+  service_type: string | null;
 }
 
 function waitMinutes(addedAt: string) {
@@ -101,6 +102,8 @@ export default function LiveQueue() {
 
   const today = new Date().toISOString().slice(0, 10);
   const copy = sectorCopy(sector);
+  const serviceTypes = serviceTypesFor(sector);
+  const serviceTypeLabel = (value: string | null) => serviceTypes?.find((s) => s.value === value)?.label ?? null;
 
   const load = useCallback(async (initial = false) => {
     if (!businessId) return;
@@ -239,11 +242,11 @@ const callEntry = async (e: Entry) => {
     // Set this entry to position 1 and mark urgent
     const { error } = await supabase.from("queue_entries")
       .update({ position: 1, is_urgent: true }).eq("id", e.id);
-    if (error) { toast.error("Could not promote patient"); return; }
+    if (error) { toast.error(`Could not promote ${copy.customer.toLowerCase()}`); return; }
     toast.success(`${e.customer_name} moved to position 1`);
     // Notify only the person who was at position 1 — they're the one who was about to be called
     if (currentFirst?.customer_phone) {
-      const msg = `Hi ${currentFirst.customer_name}, an urgent patient has been prioritised ahead of you at ${businessName ?? "the clinic"}. You are now number 2. Thank you for your understanding.`;
+      const msg = `Hi ${currentFirst.customer_name}, an urgent ${copy.customer.toLowerCase()} has been prioritised ahead of you at ${businessName ?? copy.locationWord}. You are now number 2. Thank you for your understanding.`;
       sendSmsViaEdge(currentFirst.customer_phone, msg, {
         businessId: businessId!, messageType: "other", customerName: currentFirst.customer_name,
       }).catch(() => {});
@@ -352,13 +355,14 @@ const callEntry = async (e: Entry) => {
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-semibold text-[#111827] text-sm">{e.customer_name}</span>
-                              {e.is_urgent && <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-600 border border-red-200">🚨 URGENT</span>}
+                              {e.is_urgent && <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-600 border border-red-200">🚨 {copy.priorityShort.toUpperCase()}</span>}
                               {isHere     && <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-200">Here</span>}
                               {selfJoined && <span className="text-[10px] text-[#0F6E56] bg-[#E8F5F1] px-1.5 py-0.5 rounded-md font-medium">QR</span>}
                               <div className="ml-auto"><WaitBadge addedAt={e.added_at} /></div>
                             </div>
                             <div className="text-xs text-[#9CA3AF] mt-0.5">
                               {e.customer_phone || "No phone"} · joined {new Date(e.added_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                              {serviceTypeLabel(e.service_type) ? ` · ${serviceTypeLabel(e.service_type)}` : ""}
                             </div>
                             <div className="mt-3 flex gap-2 flex-wrap">
                               {selfJoined && !isHere && (
@@ -370,7 +374,7 @@ const callEntry = async (e: Entry) => {
                               {!e.is_urgent && e.position !== 1 && (
                                 <button onClick={() => promoteToUrgent(e)}
                                   className="h-8 px-3 border border-red-200 text-red-500 bg-red-50 rounded-lg text-xs font-medium hover:bg-red-100 transition-colors">
-                                  🚨 Urgent
+                                  🚨 {copy.priorityShort}
                                 </button>
                               )}
                               <button onClick={() => callEntry(e)}

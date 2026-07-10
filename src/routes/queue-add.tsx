@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/external-client";
 import { toast } from "sonner";
 import { useSession } from "@/hooks/useSession";
-import { sectorCopy } from "@/lib/sectors";
+import { sectorCopy, serviceTypesFor } from "@/lib/sectors";
 import { fillTemplate, formatRwandaPhone } from "@/lib/format";
 import { sendSmsViaEdge } from "@/lib/edge-functions";
 import { ArrowLeft } from "lucide-react";
@@ -18,11 +18,13 @@ export default function AddToQueue() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isUrgent, setIsUrgent] = useState(false);
+  const [serviceType, setServiceType] = useState("");
 
   useEffect(() => { document.title = "Add to queue — Possac"; }, []);
   useEffect(() => { if (!loading && !user) navigate("/login"); }, [loading, user, navigate]);
 
   const copy = sectorCopy(sector);
+  const serviceTypes = serviceTypesFor(sector);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,6 +67,7 @@ export default function AddToQueue() {
         customer_name: name.trim(), customer_phone: formatted ?? "",
         position, status: "waiting", added_by: user!.id, wait_minutes: wait,
         is_urgent: isUrgent,
+        service_type: serviceTypes ? (serviceType || null) : null,
       });
       if (ie) throw new Error("Could not add to queue: " + ie.message);
       toast.success(`${copy.customer} added`);
@@ -116,6 +119,18 @@ export default function AddToQueue() {
               className="w-full border border-[#E5E7EB] rounded-xl px-4 h-12 text-[15px] bg-white outline-none focus:border-[#0F6E56] transition-colors" />
             <p className="text-xs text-[#9CA3AF]">Rwanda format: 07XXXXXXXX — leave blank if customer prefers not to share</p>
           </div>
+          {serviceTypes && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-[#374151]">Reason for visit</label>
+              <select value={serviceType} onChange={(e) => setServiceType(e.target.value)}
+                className="w-full border border-[#E5E7EB] rounded-xl px-4 h-12 text-[15px] bg-white outline-none focus:border-[#0F6E56] transition-colors">
+                <option value="">Select…</option>
+                {serviceTypes.map((service) => (
+                  <option key={service.value} value={service.value}>{service.label}</option>
+                ))}
+              </select>
+            </div>
+          )}
           <button
             type="button"
             onClick={() => setIsUrgent((v) => !v)}
@@ -125,7 +140,7 @@ export default function AddToQueue() {
                 : "border-[#E5E7EB] bg-white text-[#6B7280] hover:border-red-200 hover:text-red-400"
             }`}>
             <span className="text-base">{isUrgent ? "🚨" : "⚡"}</span>
-            {isUrgent ? "Urgent — will go to position 1" : "Mark as urgent patient"}
+            {isUrgent ? `${copy.priorityShort} — will go to position 1` : copy.priorityLabel}
           </button>
 
           <button type="submit" disabled={submitting}

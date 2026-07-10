@@ -72,6 +72,7 @@ export type Database = {
           position: number
           queue_id: string
           served_at: string | null
+          service_type: string | null
           status: string
           wait_minutes: number | null
         }
@@ -87,6 +88,7 @@ export type Database = {
           position: number
           queue_id: string
           served_at?: string | null
+          service_type?: string | null
           status?: string
           wait_minutes?: number | null
         }
@@ -102,6 +104,7 @@ export type Database = {
           position?: number
           queue_id?: string
           served_at?: string | null
+          service_type?: string | null
           status?: string
           wait_minutes?: number | null
         }
