@@ -5,6 +5,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { lazy, Suspense } from "react";
 
 const IndexPage       = lazy(() => import("./routes/index"));
+const SaccoPage       = lazy(() => import("./routes/sacco"));
 const LoginPage       = lazy(() => import("./routes/login"));
 const SignupPage      = lazy(() => import("./routes/signup"));
 const SetupPage       = lazy(() => import("./routes/setup"));
@@ -63,6 +64,7 @@ export default function App() {
           <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/" element={<IndexPage />} />
+            <Route path="/sacco" element={<SaccoPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
             <Route path="/setup" element={<SetupPage />} />
